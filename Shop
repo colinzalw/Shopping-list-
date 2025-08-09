@@ -1,0 +1,160 @@
+// ContentView.swift
+
+import SwiftUI
+
+// Struct to represent a single shopping item.
+// It must conform to Codable for saving to UserDefaults and Identifiable for use in a List.
+struct ShoppingItem: Identifiable, Codable {
+    var id = UUID()
+    var name: String
+    var isCompleted: Bool = false
+}
+
+// The main view of the app.
+struct ContentView: View {
+    // State variable to hold the list of shopping items.
+    // It is connected to UserDefaults for automatic persistence.
+    @State private var shoppingList: [ShoppingItem] = []
+    
+    // State variable for the text field input.
+    @State private var newItemText = ""
+    
+    // Key for UserDefaults to store the shopping list.
+    private let shoppingListKey = "shoppingList"
+    
+    // A formatter to encode/decode the ShoppingItem array to/from Data.
+    private let jsonEncoder = JSONEncoder()
+    private let jsonDecoder = JSONDecoder()
+
+    var body: some View {
+        NavigationView {
+            VStack {
+                // Input area for adding new items.
+                HStack {
+                    TextField("Add a new item (e.g., Biltong)", text: $newItemText)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                        .padding()
+                    
+                    Button(action: addItem) {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.title)
+                            .foregroundColor(.green)
+                    }
+                    .padding(.trailing)
+                }
+                
+                // List of shopping items.
+                List {
+                    ForEach(shoppingList.indices, id: \.self) { index in
+                        // Individual list item view.
+                        HStack {
+                            // Checkmark button to toggle completion.
+                            Button(action: {
+                                toggleCompletion(for: shoppingList[index])
+                            }) {
+                                Image(systemName: shoppingList[index].isCompleted ? "checkmark.square.fill" : "square")
+                                    .foregroundColor(shoppingList[index].isCompleted ? .green : .gray)
+                            }
+                            
+                            // Item name text.
+                            Text(shoppingList[index].name)
+                                .strikethrough(shoppingList[index].isCompleted)
+                                .foregroundColor(shoppingList[index].isCompleted ? .gray : .primary)
+                        }
+                    }
+                    // Swipe-to-delete functionality.
+                    .onDelete(perform: deleteItem)
+                }
+                .listStyle(InsetGroupedListStyle())
+                
+                // Button to clear all completed items.
+                if shoppingList.contains(where: { $0.isCompleted }) {
+                    Button(action: clearCompleted) {
+                        Text("Clear Completed Items")
+                            .fontWeight(.bold)
+                            .foregroundColor(.white)
+                            .padding()
+                            .frame(maxWidth: .infinity)
+                            .background(Color.red)
+                            .cornerRadius(10)
+                            .padding()
+                    }
+                }
+                
+                Spacer()
+            }
+            .navigationTitle("Shopping List 🇿🇦")
+            // Load the list from UserDefaults when the view appears.
+            .onAppear(perform: loadList)
+        }
+    }
+    
+    // MARK: - Helper Functions
+    
+    // Adds a new item to the list and saves it.
+    private func addItem() {
+        if !newItemText.isEmpty {
+            let newItem = ShoppingItem(name: newItemText)
+            shoppingList.append(newItem)
+            saveList()
+            newItemText = ""
+        }
+    }
+    
+    // Toggles the 'isCompleted' status of an item and saves the list.
+    private func toggleCompletion(for item: ShoppingItem) {
+        if let index = shoppingList.firstIndex(where: { $0.id == item.id }) {
+            shoppingList[index].isCompleted.toggle()
+            saveList()
+        }
+    }
+    
+    // Deletes an item from the list and saves it.
+    private func deleteItem(at offsets: IndexSet) {
+        shoppingList.remove(atOffsets: offsets)
+        saveList()
+    }
+    
+    // Clears all completed items from the list and saves it.
+    private func clearCompleted() {
+        shoppingList.removeAll(where: { $0.isCompleted })
+        saveList()
+    }
+    
+    // Loads the shopping list from UserDefaults.
+    private func loadList() {
+        if let savedData = UserDefaults.standard.data(forKey: shoppingListKey) {
+            do {
+                shoppingList = try jsonDecoder.decode([ShoppingItem].self, from: savedData)
+            } catch {
+                print("Failed to decode shopping list: \(error.localizedDescription)")
+            }
+        } else {
+            // Optional: Provide some default starter items if no data is found.
+            shoppingList = [
+                ShoppingItem(name: "Rooibos Tea"),
+                ShoppingItem(name: "Maize Meal"),
+                ShoppingItem(name: "Chakalaka"),
+                ShoppingItem(name: "Droëwors")
+            ]
+        }
+    }
+    
+    // Saves the current shopping list to UserDefaults.
+    private func saveList() {
+        do {
+            let encodedData = try jsonEncoder.encode(shoppingList)
+            UserDefaults.standard.set(encodedData, forKey: shoppingListKey)
+        } catch {
+            print("Failed to encode shopping list: \(error.localizedDescription)")
+        }
+    }
+}
+
+// SwiftUI Preview for ContentView.
+struct ContentView_Previews: PreviewProvider {
+    static var previews: some View {
+        ContentView()
+    }
+}
+
